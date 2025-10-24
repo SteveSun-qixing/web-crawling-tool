@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>按钮记录器</title>
+    <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+    <div class="container">
+        <header class="header">
+            <h1>按钮记录器</h1>
+            <div class="recording-status">
+                <span id="status-indicator" class="status-dot"></span>
+                <span id="status-text">未开始记录</span>
+            </div>
+        </header>
+        
+        <div class="controls">
+            <button id="toggle-recording" class="btn btn-primary">
+                <span id="recording-btn-text">开始记录</span>
+            </button>
+            <button id="open-sidebar" class="btn btn-secondary">打开侧边栏</button>
+        </div>
+        
+        <div class="stats">
+            <span>已记录: <strong id="record-count">0</strong> 个按钮</span>
+        </div>
+        
+        <div class="quick-actions">
+            <button id="export-markdown" class="btn btn-success btn-small">导出Markdown</button>
+            <button id="clear-records" class="btn btn-danger btn-small">清空</button>
+        </div>
+    </div>
+    
+    <script src="popup.js"></script>
+</body>
+</html>

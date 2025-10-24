@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>按钮记录器 - 侧边栏</title>
+    <link rel="stylesheet" href="sidepanel.css">
+</head>
+<body>
+    <div class="container">
+        <header class="header">
+            <h1>按钮记录器</h1>
+            <div class="recording-status">
+                <span id="status-indicator" class="status-dot"></span>
+                <span id="status-text">未开始记录</span>
+            </div>
+        </header>
+        
+        <div class="controls">
+            <button id="toggle-recording" class="btn btn-primary">
+                <span id="recording-btn-text">开始记录</span>
+            </button>
+            <button id="clear-records" class="btn btn-secondary">清空记录</button>
+            <button id="export-markdown" class="btn btn-success">导出Markdown</button>
+            <button id="refresh-list" class="btn btn-info">刷新列表</button>
+        </div>
+        
+        <div class="stats">
+            <span>已记录: <strong id="record-count">0</strong> 个按钮</span>
+        </div>
+        
+        <div class="fill-mode-section">
+            <h3>填写模式</h3>
+            <div class="fill-mode-controls">
+                <button id="toggle-fill-mode" class="btn btn-warning">
+                    <span id="fill-mode-btn-text">启动填写模式</span>
+                </button>
+                <button id="auto-fill-all" class="btn btn-success">
+                    <span id="auto-fill-all-text">一键填写所有内容</span>
+                </button>
+                <div class="fill-mode-status" id="fill-mode-status">
+                    <span id="fill-mode-indicator" class="status-dot"></span>
+                    <span id="fill-mode-text">未启动</span>
+                </div>
+            </div>
+            <div class="fill-mode-settings">
+                <div class="setting-item">
+                    <label for="shortcut-key">快捷键设置:</label>
+                    <div class="shortcut-controls">
+                        <select id="shortcut-key">
+                            <option value="F2">F2 (默认)</option>
+                            <option value="custom">自定义快捷键</option>
+                        </select>
+                        <button id="record-shortcut" class="btn btn-small">录制快捷键</button>
+                    </div>
+                </div>
+                <div class="setting-item" id="current-shortcut-display">
+                    <span>当前快捷键: <strong id="shortcut-display-text">F2</strong></span>
+                </div>
+                <div class="setting-item">
+                    <span>当前位置: <strong id="current-fill-index">0</strong> / <strong id="total-fill-count">0</strong></span>
+                </div>
+                <div class="setting-item">
+                    <button id="reset-fill-position" class="btn btn-small">重置位置</button>
+                </div>
+            </div>
+        </div>
+        
+        <div class="preview-section">
+            <h3>实时预览</h3>
+            <div class="preview-controls">
+                <button id="toggle-preview" class="btn btn-small">隐藏预览</button>
+            </div>
+            <div id="preview-content" class="preview-content"></div>
+        </div>
+        
+        <div class="records-section">
+            <h3>记录列表</h3>
+            <div id="records-list" class="records-list"></div>
+        </div>
+    </div>
+    
+    <script src="sidepanel.js"></script>
+</body>
+</html>
