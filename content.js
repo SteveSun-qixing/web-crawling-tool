@@ -3,7 +3,7 @@
   'use strict';
   
   let isRecording = false;
-  let pageOverlay = null; // 用于屏蔽页面的覆盖层
+  let globalEventBlocker = null; // 全局事件拦截器
   
   // 填写模式相关变量
   let isFillMode = false;
@@ -15,15 +15,13 @@
   chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
     if (request.action === 'toggleRecording') {
       isRecording = request.enabled;
-
-      // 确保覆盖层已创建
-      setupPageOverlay();
-      // 根据记录状态显示或隐藏覆盖层
-      pageOverlay.style.display = isRecording ? 'block' : 'none';
       
       if (isRecording) {
         // 开始记录时，清空之前的所有记录
         clearRecordedMarks();
+        
+        // 启动全局事件拦截
+        enableGlobalEventBlocker();
         
         // 向后台发送清空存储记录的消息
         chrome.runtime.sendMessage({ action: 'startNewSession' }, (response) => {
@@ -34,6 +32,10 @@
       } else {
         // 停止记录时，清除页面上的已记录标记
         clearRecordedMarks();
+        
+        // 禁用全局事件拦截
+        disableGlobalEventBlocker();
+        
         showNotification('📝 记录已停止', 'info');
       }
       
@@ -90,51 +92,132 @@
     return true;
   });
   
-  // 设置一个透明的覆盖层来拦截所有点击
-  function setupPageOverlay() {
-    if (document.getElementById('button-recorder-overlay')) {
-      pageOverlay = document.getElementById('button-recorder-overlay');
-      return;
+  // === 新方案：全局事件拦截器 ===
+  
+  // 启用全局事件拦截
+  function enableGlobalEventBlocker() {
+    // 如果已经启用，先清理
+    if (globalEventBlocker) {
+      disableGlobalEventBlocker();
     }
-
-    pageOverlay = document.createElement('div');
-    pageOverlay.id = 'button-recorder-overlay';
-    pageOverlay.style.cssText = `
-      position: fixed;
-      top: 0;
-      left: 0;
-      width: 100vw;
-      height: 100vh;
-      z-index: 9998; /* 一个较高的 z-index，但低于我们的通知 */
-      background: transparent;
-    `;
-    document.body.appendChild(pageOverlay);
-    pageOverlay.style.display = 'none'; // 默认隐藏
-
-    pageOverlay.addEventListener('click', (event) => {
+    
+    // 创建事件拦截函数
+    globalEventBlocker = function(event) {
       if (!isRecording) return;
       
-      // 阻止覆盖层上的点击事件继续传播
+      // 阻止所有默认行为和事件传播
       event.preventDefault();
       event.stopPropagation();
       event.stopImmediatePropagation();
-
-      // 暂时隐藏覆盖层，以确定下方的元素
-      pageOverlay.style.display = 'none';
-      const elementUnderCursor = document.elementFromPoint(event.clientX, event.clientY);
-      pageOverlay.style.display = 'block';
-
-      if (elementUnderCursor) {
-        // 创建一个模拟事件对象，传递给处理函数
-        const mockEvent = {
-          target: elementUnderCursor,
-          preventDefault: () => {},
-          stopPropagation: () => {},
-          stopImmediatePropagation: () => {},
-        };
-        handleButtonClick(mockEvent);
+      
+      // 只在click事件时记录按钮
+      if (event.type === 'click') {
+        // 获取点击位置的元素
+        const clickedElement = event.target;
+        if (clickedElement) {
+          handleButtonClick(event);
+        }
       }
-    }, true); // 使用捕获阶段确保优先处理
+      
+      return false;
+    };
+    
+    // 要拦截的所有事件类型
+    const eventTypes = [
+      'click', 'dblclick', 'mousedown', 'mouseup', 'mousemove',
+      'touchstart', 'touchend', 'touchmove',
+      'pointerdown', 'pointerup', 'pointermove',
+      'keydown', 'keyup', 'keypress',
+      'submit', 'change', 'input',
+      'contextmenu', 'dragstart', 'drop'
+    ];
+    
+    // 在捕获阶段以最高优先级拦截所有事件
+    eventTypes.forEach(eventType => {
+      document.addEventListener(eventType, globalEventBlocker, {
+        capture: true,  // 捕获阶段
+        passive: false  // 允许preventDefault
+      });
+      
+      // 同时在document.documentElement上也添加监听器（双重保险）
+      if (document.documentElement) {
+        document.documentElement.addEventListener(eventType, globalEventBlocker, {
+          capture: true,
+          passive: false
+        });
+      }
+    });
+    
+    // 添加CSS样式来视觉上提示用户
+    addRecordingStyles();
+    
+    console.log('全局事件拦截已启用');
+  }
+  
+  // 禁用全局事件拦截
+  function disableGlobalEventBlocker() {
+    if (!globalEventBlocker) return;
+    
+    const eventTypes = [
+      'click', 'dblclick', 'mousedown', 'mouseup', 'mousemove',
+      'touchstart', 'touchend', 'touchmove',
+      'pointerdown', 'pointerup', 'pointermove',
+      'keydown', 'keyup', 'keypress',
+      'submit', 'change', 'input',
+      'contextmenu', 'dragstart', 'drop'
+    ];
+    
+    // 移除所有事件监听器
+    eventTypes.forEach(eventType => {
+      document.removeEventListener(eventType, globalEventBlocker, true);
+      if (document.documentElement) {
+        document.documentElement.removeEventListener(eventType, globalEventBlocker, true);
+      }
+    });
+    
+    globalEventBlocker = null;
+    
+    // 移除CSS样式
+    removeRecordingStyles();
+    
+    console.log('全局事件拦截已禁用');
+  }
+  
+  // 添加记录模式样式
+  function addRecordingStyles() {
+    // 移除现有的样式
+    removeRecordingStyles();
+    
+    const style = document.createElement('style');
+    style.id = 'button-recorder-styles';
+    style.textContent = `
+      /* 改变鼠标样式提示用户处于记录模式 */
+      * {
+        cursor: crosshair !important;
+      }
+      
+      /* 可选：添加半透明遮罩提示 */
+      body::before {
+        content: '' !important;
+        position: fixed !important;
+        top: 0 !important;
+        left: 0 !important;
+        right: 0 !important;
+        bottom: 0 !important;
+        background: rgba(255, 68, 68, 0.03) !important;
+        pointer-events: none !important;
+        z-index: 2147483646 !important;
+      }
+    `;
+    document.head.appendChild(style);
+  }
+  
+  // 移除记录模式样式
+  function removeRecordingStyles() {
+    const style = document.getElementById('button-recorder-styles');
+    if (style) {
+      style.remove();
+    }
   }
   
   // 清除所有已记录标记
@@ -989,6 +1072,9 @@
     if (fillIndicator) {
       fillIndicator.remove();
     }
+    
+    // 清理全局事件拦截器
+    disableGlobalEventBlocker();
   });
   
 })();
